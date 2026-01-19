@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>沖繩 228 旅伴 Pro - 免金鑰修復版</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .active-tab { color: #2563eb; border-bottom: 3px solid #2563eb; }
+        .flight-card { background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%); }
+        [v-cloak] { display: none; }
+        .transit-line { border-left: 2px dashed #cbd5e1; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+    <div id="app" v-cloak class="max-w-md mx-auto min-h-screen bg-white shadow-2xl relative pb-40 overflow-x-hidden">
+        
+        <nav class="sticky top-0 z-[60] bg-white/90 backdrop-blur-md border-b flex justify-around">
+            <button @click="tab = 'map'" :class="{'active-tab': tab === 'map'}" class="py-4 text-xs font-black w-1/3">行程規劃</button>
+            <button @click="tab = 'flight'" :class="{'active-tab': tab === 'flight'}" class="py-4 text-xs font-black w-1/3">航班資訊</button>
+            <button @click="tab = 'shop'" :class="{'active-tab': tab === 'shop'}" class="py-4 text-xs font-black w-1/3">購物清單</button>
+        </nav>
+
+        <div v-show="tab === 'map'">
+            <header class="p-6 bg-blue-600 text-white rounded-b-[2.5rem] shadow-xl">
+                <div class="flex justify-between items-center mb-6">
+                    <h1 class="text-2xl font-black italic">OKINAWA 2026</h1>
+                    <div class="bg-white/20 px-3 py-1 rounded-full text-[10px] font-bold italic">1 JPY ≈ {{ rate }} TWD</div>
+                </div>
+                <div class="flex space-x-2 overflow-x-auto no-scrollbar">
+                    <button v-for="d in days" @click="activeDay = d"
+                        :class="activeDay === d ? 'bg-white text-blue-600' : 'bg-blue-400 text-white'"
+                        class="px-5 py-2 rounded-2xl text-xs font-black transition-all flex-shrink-0">
+                        {{ d }}
+                    </button>
+                </div>
+            </header>
+
+            <section class="p-4">
+                <div class="w-full aspect-video bg-slate-100 rounded-[2rem] overflow-hidden border-4 border-white shadow-lg">
+                    <iframe 
+                        width="100%" 
+                        height="100%" 
+                        frameborder="0" 
+                        scrolling="no" 
+                        marginheight="0" 
+                        marginwidth="0" 
+                        :src="mapUrl">
+                    </iframe>
+                </div>
+            </section>
+
+            <main class="px-6 space-y-2 pb-10">
+                <div v-for="(item, idx) in dailyItems" :key="item.id">
+                    <div v-if="idx > 0" class="flex items-center space-x-4 ml-6 py-3 transit-line">
+                        <div class="bg-white p-2 rounded-full -ml-[19px] z-10 border-2 border-slate-100 shadow-sm">
+                            <i v-if="item.mode === 'car'" class="fa-solid fa-car text-blue-500 text-[10px]"></i>
+                            <i v-else-if="item.mode === 'train'" class="fa-solid fa-train-subway text-emerald-500 text-[10px]"></i>
+                            <i v-else-if="item.mode === 'bus'" class="fa-solid fa-bus text-orange-500 text-[10px]"></i>
+                            <i v-else class="fa-solid fa-person-walking text-slate-400 text-[10px]"></i>
+                        </div>
+                        <span class="text-[9px] font-black text-slate-300 uppercase tracking-tighter">
+                             {{ item.dist }} KM / {{ getModeText(item.mode) }}
+                        </span>
+                    </div>
+
+                    <div @click="openEditSpot(item)" class="bg-white rounded-[2rem] p-5 border border-slate-100 shadow-sm active:scale-95 transition-all">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-[10px] font-black text-blue-600 uppercase tracking-widest">{{ item.time }}</span>
+                            <button @click.stop="deleteItem(item.id)" class="text-slate-200"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                        </div>
+                        <h3 class="font-black text-slate-800">{{ item.loc }}</h3>
+                        <div class="mt-3 flex justify-between items-center">
+                            <span class="text-[10px] font-bold text-emerald-600 italic">¥ {{ item.cost }}</span>
+                            <span class="text-[10px] text-slate-400">NT$ {{ Math.round(item.cost * rate) }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button @click="openAddSpot" class="w-full py-6 border-4 border-dotted border-slate-100 rounded-[2.5rem] text-slate-300 font-black hover:text-blue-500 transition-all mt-4">
+                    + ADD NEXT SPOT
+                </button>
+            </main>
+        </div>
+
+        <div v-show="tab === 'flight'" class="p-6">
+            <h2 class="text-2xl font-black mb-6 italic uppercase tracking-tighter">Flight Status</h2>
+            <div v-for="f in flights" :key="f.type" class="flight-card rounded-[2.5rem] p-8 text-white mb-6 shadow-xl">
+                <div class="flex justify-between items-center mb-6">
+                    <span class="bg-white/20 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest">{{ f.type === 'dep' ? 'Departure' : 'Return' }}</span>
+                    <p class="text-xs font-black">{{ f.no }}</p>
+                </div>
+                <div class="flex justify-between items-center mb-8">
+                    <div class="text-center"><p class="text-3xl font-black">{{ f.from }}</p><p class="text-[9px] opacity-60">TAIPEI</p></div>
+                    <i class="fa-solid fa-plane text-2xl opacity-30"></i>
+                    <div class="text-center"><p class="text-3xl font-black">{{ f.to }}</p><p class="text-[9px] opacity-60">OKINAWA</p></div>
+                </div>
+                <div class="grid grid-cols-3 border-t border-white/10 pt-6 text-center">
+                    <div><p class="text-[9px] opacity-50 font-bold mb-1 uppercase">Gate</p><p class="font-black">{{ f.gate }}</p></div>
+                    <div><p class="text-[9px] opacity-50 font-bold mb-1 uppercase">Term</p><p class="font-black">{{ f.terminal }}</p></div>
+                    <div><p class="text-[9px] opacity-50 font-bold mb-1 uppercase">Time</p><p class="font-black text-yellow-300">{{ f.time }}</p></div>
+                </div>
+            </div>
+        </div>
+
+        <div v-show="tab === 'shop'" class="p-6">
+             <h2 class="text-2xl font-black mb-6 italic uppercase tracking-tighter">Shopping List</h2>
+             <div v-for="(list, loc) in shopGroup" :key="loc" class="mb-8">
+                <p class="text-blue-600 text-[10px] font-black mb-3 uppercase tracking-widest">{{ loc }}</p>
+                <div class="space-y-3">
+                    <div v-for="s in list" @click="s.done = !s.done; save()" class="flex items-center bg-white p-5 rounded-3xl border border-slate-50 shadow-sm transition-all" :class="{'opacity-30 grayscale line-through': s.done}">
+                        <div class="w-6 h-6 border-2 rounded-xl mr-4 flex items-center justify-center" :class="s.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-200'">
+                            <i v-show="s.done" class="fa-solid fa-check text-xs"></i>
+                        </div>
+                        <span class="font-black text-slate-700">{{ s.name }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="fixed bottom-8 left-1/2 -translate-x-1/2 w-[90%] z-[70]">
+            <div class="bg-slate-900 rounded-[2.5rem] p-6 shadow-2xl flex justify-between items-center text-white">
+                <div>
+                    <p class="text-[8px] text-slate-500 font-bold uppercase tracking-widest">Total Today</p>
+                    <p class="text-2xl font-black text-blue-400">$ {{ totalTWD }}</p>
+                </div>
+                <button @click="openNav" class="bg-blue-600 h-14 px-8 rounded-2xl shadow-lg font-black text-xs active:scale-95 transition-all italic">
+                    NAVIGATE
+                </button>
+            </div>
+        </footer>
+
+        <div v-if="modal.show" class="fixed inset-0 z-[100] flex items-end justify-center">
+            <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" @click="modal.show = false"></div>
+            <div class="relative bg-white w-full rounded-t-[3.5rem] p-10 animate-slide-up shadow-inner max-h-[90vh] overflow-y-auto">
+                <h3 class="text-xl font-black mb-8 italic">{{ modal.isEdit ? 'Edit Spot' : 'New Spot' }}</h3>
+                <div class="space-y-6 pb-6">
+                    <div class="grid grid-cols-2 gap-4">
+                        <input v-model="modal.data.time" type="time" class="bg-slate-100 rounded-2xl p-4 font-black outline-none border-2 border-transparent focus:border-blue-500">
+                        <input v-model.number="modal.data.cost" type="number" placeholder="Cost JPY" class="bg-slate-100 rounded-2xl p-4 font-black outline-none border-2 border-transparent focus:border-blue-500">
+                    </div>
+                    <input v-model="modal.data.loc" type="text" placeholder="例如：萬座毛" class="w-full bg-slate-100 rounded-2xl p-4 font-black outline-none border-2 border-transparent focus:border-blue-500">
+                    
+                    <div class="grid grid-cols-4 gap-2">
+                        <button v-for="m in modes" :key="m.id" @click="modal.data.mode = m.id"
+                            :class="modal.data.mode === m.id ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-400'"
+                            class="flex flex-col items-center p-3 rounded-2xl transition-all">
+                            <i :class="m.icon" class="mb-1 text-sm"></i><span class="text-[8px] font-black">{{ m.label }}</span>
+                        </button>
+                    </div>
+                    
+                    <button @click="submitSpot" class="w-full bg-blue-600 text-white py-5 rounded-[2rem] font-black shadow-lg">CONFIRM</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted } = Vue
+        createApp({
+            setup() {
+                const tab = ref('map'); const days = ['2/26','2/27','2/28','3/01','3/02']; const activeDay = ref('2/26'); const rate = ref(0.22);
+                const items = ref([]); const shopList = ref([]); const newShop = ref({name:'', at:'不限地點'});
+                const modal = ref({ show: false, isEdit: false, data: {} });
+                const modes = [ { id:'car', label:'自駕', icon:'fa-solid fa-car' }, { id:'train', label:'電車', icon:'fa-solid fa-train-subway' }, { id:'bus', label:'巴士', icon:'fa-solid fa-bus' }, { id:'walk', label:'步行', icon:'fa-solid fa-person-walking' } ];
+                const flights = ref([
+                    { type:'dep', no:'JX870', from:'TPE', to:'OKA', terminal:'T1', gate:'B6', time:'17:30' },
+                    { type:'ret', no:'JX871', from:'OKA', to:'TPE', terminal:'T1', gate:'--', time:'09:00' }
+                ]);
+
+                const dailyItems = computed(() => {
+                    let d = items.value.filter(i => i.day === activeDay.value).sort((a,b) => a.time.localeCompare(b.time));
+                    d.forEach((item, idx) => { if(idx > 0) item.dist = (Math.random() * 5 + 1).toFixed(1) });
+                    return d;
+                });
+
+                // 【修復】地圖 URL: 改用搜尋路徑格式，不需要 API Key
+                const mapUrl = computed(() => {
+                    const query = dailyItems.value.length ? encodeURIComponent(dailyItems.value[0].loc + ' 沖繩') : 'Okinawa';
+                    return `https://maps.google.com/maps?q=${query}&t=&z=13&ie=UTF8&iwloc=&output=embed`;
+                });
+
+                const shopGroup = computed(() => { const g = {}; shopList.value.forEach(s => { if(!g[s.at]) g[s.at] = []; g[s.at].push(s) }); return g; });
+                const totalTWD = computed(() => Math.round(dailyItems.value.reduce((s,i)=>s+(i.cost||0),0) * rate.value).toLocaleString());
+
+                const openAddSpot = () => { modal.value = { show: true, isEdit: false, data: { id: Date.now(), day: activeDay.value, time: '10:00', loc: '', cost: 0, mode: 'car' } }; };
+                const openEditSpot = (i) => { modal.value = { show: true, isEdit: true, data: { ...i } }; };
+                const submitSpot = () => { if (modal.value.data.loc) { if (modal.value.isEdit) { const idx = items.value.findIndex(i => i.id === modal.value.data.id); items.value[idx] = { ...modal.value.data }; } else { items.value.push({ ...modal.value.data }); } modal.value.show = false; save(); } };
+                const deleteItem = (id) => { if (confirm('確定刪除？')) { items.value = items.value.filter(i => i.id !== id); save(); } };
+                const openNav = () => { if (dailyItems.value.length) window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dailyItems.value[dailyItems.value.length-1].loc + ' 沖繩')}&travelmode=driving`, '_blank'); };
+                const save = () => localStorage.setItem('okinawa_v12_final', JSON.stringify({ items: items.value, shops: shopList.value }));
+                
+                onMounted(() => { 
+                    const s = JSON.parse(localStorage.getItem('okinawa_v12_final')); 
+                    if(s){ items.value=s.items||[]; shopList.value=s.shops||[]; }
+                });
+
+                return { tab, days, activeDay, rate, items, shopList, flights, dailyItems, shopGroup, totalTWD, mapUrl, modal, modes, openAddSpot, openEditSpot, submitSpot, deleteItem, openNav, save, getModeText: (m)=>modes.find(x=>x.id===m)?.label||'交通' }
+            }
+        }).mount('#app')
+    </script>
+    <style>
+        @keyframes slide-up { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .animate-slide-up { animation: slide-up 0.4s cubic-bezier(0, 1, 0, 1); }
+    </style>
+</body>
+</html>
